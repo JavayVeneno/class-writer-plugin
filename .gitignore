@@ -1,0 +1,11 @@
+.gradle/
+.intellijPlatform/
+.kotlin/
+.idea/
+*.iml
+build/
+out/
+*.log
+.DS_Store
+Thumbs.db
+local.properties

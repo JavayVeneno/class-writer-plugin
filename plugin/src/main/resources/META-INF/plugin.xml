@@ -1,0 +1,67 @@
+<idea-plugin>
+    <id>com.classwriter.plugin</id>
+    <name>Class Writer</name>
+    <vendor email="JavayVeneno@users.noreply.github.com" url="https://github.com/JavayVeneno/class-writer-plugin">JavayVeneno</vendor>
+
+    <description><![CDATA[
+        <p><b>Class Writer</b> is an IntelliJ IDEA plugin for safely patching <code>.class</code> files and text resources inside standalone JARs, WARs, and deeply nested archives (such as Spring Boot executable fat JARs) without breaking archive integrity.</p>
+
+        <h3>Key Features</h3>
+        <ul>
+            <li><b>Direct <code>.class</code> Hotfix Import</b>: Import one or more externally compiled <code>.class</code> files (including inner classes), auto-locate their exact path across nested JARs (<code>BOOT-INF/lib/*.jar</code>, <code>WEB-INF/lib/*.jar</code>, <code>META-INF/versions/*</code>), preview decompiled side-by-side Diff, and check bytecode version compatibility.</li>
+            <li><b>Decompiled Source Editing &amp; External <code>javac</code></b>: Edit clean decompiled Java code in an isolated workspace with automatic repair of common Fernflower array-cast defects (e.g. <code>([[B)</code>), automatic classpath extraction from nested fat JARs, target bytecode version alignment, inner-class synchronization, and support for Project SDK or custom JDKs with extra <code>-J</code> flags.</li>
+            <li><b>Single-Method Bytecode Hot-Patching (Javassist)</b>: Modify individual overloaded methods in obfuscated classes where full decompilation cannot be recompiled cleanly, leaving all other methods, fields, annotations, and classfile version untouched.</li>
+            <li><b>Nested JAR Browser &amp; Text Resource Editing</b>: Lazily browse arbitrarily nested JARs, search classes across nested layers, and edit text resources (<code>application.yml</code>, <code>*.properties</code>, <code>*.xml</code>, etc.) directly inside IDEA.</li>
+            <li><b>Lossless Bottom-Up Nested JAR Rebuilding</b>: Uses raw stream copying for untouched entries (preserving original compression, CRC32, permissions, and entry order), strictly keeps <code>STORED</code> compression on Spring Boot / WAR nested JARs, preserves executable shell launch-script preambles, and detects signed JARs with optional safe signature stripping.</li>
+            <li><b>Automated Verification Gate &amp; Atomic One-Click Replacement</b>: Validates modified bytecode with ASM, verifies recursive ZIP/CRC32 and <code>STORED</code> compliance, creates SHA-256 verified backups, handles Windows file locks safely without truncating originals, and supports one-click rollback.</li>
+        </ul>
+
+        <p><i>Intended for authorized hotfixing, customization, and diagnostics of Java applications and libraries. Please comply with the license terms of target artifacts.</i></p>
+    ]]></description>
+
+    <change-notes><![CDATA[
+        <h3>0.1.0</h3>
+        <ul>
+            <li>Initial public release.</li>
+            <li>Lossless bottom-up nested JAR rebuilder supporting Spring Boot fat JARs (<code>STORED</code> nested JARs + executable launch script preambles), WARs, Multi-Release JARs, and signed JAR detection/stripping.</li>
+            <li>Three class-patching workflows: direct <code>.class</code> import with auto-matching &amp; Diff, editable decompiled Java source with external Project/Custom JDK <code>javac</code>, and Javassist single-method hot-patching.</li>
+            <li>Automatic Fernflower JVM array descriptor cast sanitizer and clickable compile error diagnostics.</li>
+            <li>Nested JAR browser ToolWindow with cross-nested class search, text resource editing, multi-entry patch queue, and verified backup &amp; one-click rollback.</li>
+        </ul>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.java</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+                serviceImplementation="com.classwriter.plugin.settings.ClassWriterSettings"/>
+        <projectService
+                serviceImplementation="com.classwriter.plugin.service.ClassWriterProjectService"/>
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.classwriter.plugin.settings.ClassWriterConfigurable"
+                id="class.writer.settings"
+                displayName="Class Writer"/>
+        <editorNotificationProvider
+                implementation="com.classwriter.plugin.editor.ClassWriterNotificationProvider"/>
+        <toolWindow
+                id="Class Writer"
+                anchor="bottom"
+                icon="AllIcons.FileTypes.Archive"
+                factoryClass="com.classwriter.plugin.ui.ClassWriterToolWindowFactory"/>
+        <notificationGroup
+                id="Class Writer Notifications"
+                displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <action id="com.classwriter.plugin.actions.OpenInClassWriterAction"
+                class="com.classwriter.plugin.actions.OpenInClassWriterAction"
+                text="在 Class Writer 中打开 / 修改"
+                description="Open this archive in Class Writer Nested JAR Browser or edit this .class file">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
