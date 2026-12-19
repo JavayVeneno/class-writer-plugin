@@ -2,11 +2,21 @@
 
 [![CI](https://github.com/JavayVeneno/class-writer-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/JavayVeneno/class-writer-plugin/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![IntelliJ IDEA](https://img.shields.io/badge/IntelliJ%20IDEA-2022.3%2B-orange.svg)](https://plugins.jetbrains.com/)
+[![JetBrains Marketplace](https://img.shields.io/badge/JetBrains%20Marketplace-Class%20Writer-orange.svg)](https://plugins.jetbrains.com/plugin/37510-class-writer)
 
 [English](README.md) | [简体中文](README_zh.md)
 
+![Class Writer 封面](docs/images/banner-overview.png)
+
 **Class Writer** 是一款独立的 IntelliJ IDEA 插件：面向合法授权场景下的定制开发、紧急热修与依赖诊断，安全修改独立 `.class`、普通 JAR 以及多层嵌套 JAR（如 Spring Boot 可执行 Fat JAR / WAR）中的类与文本配置，经自动完整性门禁校验后生成新包，并提供带自动备份与一键回滚的原子替换能力。可与 `class-reader-plugin` 同时安装、零冲突共存。
+
+---
+
+## 视觉概览
+
+| 三种 Class 变更入口 | 自动验证门禁与安全一键回滚 |
+| :---: | :---: |
+| ![三种修改入口](docs/images/feature-three-modes.png) | ![安全验证门禁](docs/images/feature-safety-gate.png) |
 
 ---
 

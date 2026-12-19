@@ -2,11 +2,21 @@
 
 [![CI](https://github.com/JavayVeneno/class-writer-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/JavayVeneno/class-writer-plugin/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![IntelliJ IDEA](https://img.shields.io/badge/IntelliJ%20IDEA-2022.3%2B-orange.svg)](https://plugins.jetbrains.com/)
+[![JetBrains Marketplace](https://img.shields.io/badge/JetBrains%20Marketplace-Class%20Writer-orange.svg)](https://plugins.jetbrains.com/plugin/37510-class-writer)
 
 [English](README.md) | [简体中文](README_zh.md)
 
+![Class Writer Banner](docs/images/banner-overview.png)
+
 **Class Writer** is a standalone IntelliJ IDEA plugin for safely modifying `.class` files and text configuration resources inside standalone JARs, WARs, and deeply nested archives (such as Spring Boot executable fat JARs), then rebuilding a verified archive with atomic one-click replacement and rollback.
+
+---
+
+## Visual Overview
+
+| Three Patching Modes | Automated Verification Gate & Rollback |
+| :---: | :---: |
+| ![Three Patching Modes](docs/images/feature-three-modes.png) | ![Verification Gate & Rollback](docs/images/feature-safety-gate.png) |
 
 ---
 
@@ -59,8 +69,8 @@ Re-packing a JAR with generic ZIP tools frequently breaks real-world Java deploy
 
 ## Installation
 
-1. **From JetBrains Marketplace** *(coming soon)*: Search for **Class Writer** in `Settings → Plugins → Marketplace`.
-2. **From GitHub Releases / Local Build**: Download `class-writer-plugin-<version>.zip`, then install via `Settings → Plugins → ⚙️ → Install Plugin from Disk...`.
+1. **From JetBrains Marketplace**: [Class Writer on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37510-class-writer) (or search for **Class Writer** in `Settings → Plugins → Marketplace` once moderation completes).
+2. **From GitHub Releases**: Download `class-writer-plugin-<version>.zip` from [Releases](https://github.com/JavayVeneno/class-writer-plugin/releases), then install via `Settings → Plugins → ⚙️ → Install Plugin from Disk...`.
 
 ---
 
