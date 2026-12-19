@@ -14,6 +14,10 @@
 
 ## 视觉概览
 
+### 一分钟 Q 版视频介绍
+
+https://github.com/user-attachments/assets/a4d0c06d-c1c4-4981-8d29-4820debae08a
+
 | 三种 Class 变更入口 | 自动验证门禁与安全一键回滚 |
 | :---: | :---: |
 | ![三种修改入口](docs/images/feature-three-modes.png) | ![安全验证门禁](docs/images/feature-safety-gate.png) |

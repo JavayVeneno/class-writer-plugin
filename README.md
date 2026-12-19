@@ -14,6 +14,10 @@
 
 ## Visual Overview
 
+### 1-Minute Q-Style Intro Video
+
+https://github.com/user-attachments/assets/a4d0c06d-c1c4-4981-8d29-4820debae08a
+
 | Three Patching Modes | Automated Verification Gate & Rollback |
 | :---: | :---: |
 | ![Three Patching Modes](docs/images/feature-three-modes.png) | ![Verification Gate & Rollback](docs/images/feature-safety-gate.png) |
