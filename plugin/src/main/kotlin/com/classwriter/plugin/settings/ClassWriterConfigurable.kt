@@ -1,5 +1,6 @@
 package com.classwriter.plugin.settings
 
+import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.ui.ComboBox
@@ -31,14 +32,10 @@ class ClassWriterConfigurable : Configurable {
 
     override fun createComponent(): JComponent {
         jdkModeCombo = ComboBox(arrayOf(JDK_MODE_PROJECT_LABEL, JDK_MODE_CUSTOM_LABEL))
-        customJdkField = TextFieldWithBrowseButton().apply {
-            addBrowseFolderListener(
-                "选择自定义 JDK 目录",
-                "请选择包含 bin/javac 的 JDK 根目录（支持标准 JDK 或企业定制 JDK）",
-                null,
-                FileChooserDescriptorFactory.createSingleFolderDescriptor()
-            )
-        }
+        customJdkField = createFolderBrowseField(
+            "选择自定义 JDK 目录",
+            "请选择包含 bin/javac 的 JDK 根目录（支持标准 JDK 或企业定制 JDK）"
+        )
         extraArgsField = JBTextField().apply {
             emptyText.text = "例如: -J-javaagent:/path/to/agent.jar -Xlint:none"
         }
@@ -47,22 +44,8 @@ class ClassWriterConfigurable : Configurable {
         signaturePolicyCombo = ComboBox(arrayOf(SIG_PROMPT_LABEL, SIG_STRIP_LABEL, SIG_KEEP_LABEL))
         outputModeCombo = ComboBox(arrayOf(OUT_SAME_DIR_LABEL, OUT_CUSTOM_DIR_LABEL))
 
-        customOutputDirField = TextFieldWithBrowseButton().apply {
-            addBrowseFolderListener(
-                "选择新 JAR 默认输出目录",
-                null,
-                null,
-                FileChooserDescriptorFactory.createSingleFolderDescriptor()
-            )
-        }
-        backupDirField = TextFieldWithBrowseButton().apply {
-            addBrowseFolderListener(
-                "选择原 JAR 备份目录（留空则使用 IDEA 系统目录）",
-                null,
-                null,
-                FileChooserDescriptorFactory.createSingleFolderDescriptor()
-            )
-        }
+        customOutputDirField = createFolderBrowseField("选择新 JAR 默认输出目录", null)
+        backupDirField = createFolderBrowseField("选择原 JAR 备份目录（留空则使用 IDEA 系统目录）", null)
         maxBackupsSpinner = JSpinner(SpinnerNumberModel(10, 1, 100, 1))
 
         jdkModeCombo.addActionListener { updateEnabledStates() }
@@ -88,6 +71,20 @@ class ClassWriterConfigurable : Configurable {
         rootPanel = container
         reset()
         return container
+    }
+
+    private fun createFolderBrowseField(title: String, description: String?): TextFieldWithBrowseButton {
+        val field = TextFieldWithBrowseButton()
+        field.addActionListener {
+            val descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor().apply {
+                this.title = title
+                if (description != null) this.description = description
+            }
+            FileChooser.chooseFile(descriptor, null, null)?.let { chosen ->
+                field.text = chosen.path
+            }
+        }
+        return field
     }
 
     private fun updateEnabledStates() {

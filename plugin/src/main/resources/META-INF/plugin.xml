@@ -20,6 +20,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.1.1</h3>
+        <ul>
+            <li><b>Compiler-Guided Generic Type-Erasure Auto-Fixer</b>: Upgraded the "Fix Decompiled Syntax" action and added a one-click "Auto-Fix Generics/Syntax & Retry" action inside the Compile Error dialog. Iteratively resolves Fernflower generic erasure errors (<code>Object</code>/<code>List&lt;Object&gt;</code>/<code>CAP#1</code> incompatible conversions, raw <code>for-each</code> iterables including nested <code>Map.Entry</code>, Stream/Lambda type-inference mismatches, invalid direct parameterized casts, multi-argument mismatches, out-of-bounds type arguments, synthetic bridge method erasure clashes, and erroneous <code>@Override</code>) with automatic regression rollback and single-step IDE Undo.</li>
+            <li>Expanded static <code>DecompiledSourceSanitizer</code> to repair <code>(&lt;nulltype&gt;)</code> casts and Fernflower-marked <code>$FF: bridge method</code> duplicates before compilation.</li>
+            <li>Replaced scheduled-for-removal <code>TextFieldWithBrowseButton.addBrowseFolderListener</code> API in settings for clean compatibility across IntelliJ IDEA 2022.3 – 2026.2+.</li>
+        </ul>
         <h3>0.1.0</h3>
         <ul>
             <li>Initial public release.</li>

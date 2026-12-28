@@ -28,13 +28,19 @@ data class CompileRequest(
     val emitParameters: Boolean = false,
     /** Extra javac / JVM flags (e.g. "-J-javaagent:C:/decrypt/agent.jar -Xlint:none"). */
     val extraJavacArgs: List<String> = emptyList(),
+    /** Force English javac diagnostic locale (-J-Duser.language=en -J-Duser.country=US) for deterministic parsing. */
+    val forceEnglishLocale: Boolean = false,
     val timeoutSeconds: Long = 120L
 )
 
 data class CompilerDiagnostic(
     val severity: String,
     val line: Int?,
-    val message: String
+    val message: String,
+    /** 1-based column extracted from javac's `^` caret line when available. */
+    val column: Int? = null,
+    /** Indented detail lines following the error header (e.g. required:, found:, reason:). */
+    val details: List<String> = emptyList()
 )
 
 data class CompiledClassOutput(
@@ -123,6 +129,14 @@ class ExternalJavacCompiler {
             // Force UTF-8 console output on Windows (prevents GBK mojibake in JDK 8 javac diagnostics)
             if (!hasExplicitEncoding) {
                 jvmPassThroughArgs.add(0, "-J-Dfile.encoding=UTF-8")
+            }
+            if (request.forceEnglishLocale) {
+                if (jvmPassThroughArgs.none { it.contains("-Duser.language=") }) {
+                    jvmPassThroughArgs.add("-J-Duser.language=en")
+                }
+                if (jvmPassThroughArgs.none { it.contains("-Duser.country=") }) {
+                    jvmPassThroughArgs.add("-J-Duser.country=US")
+                }
             }
 
             if (request.classpath.isNotEmpty()) {
@@ -274,22 +288,67 @@ class ExternalJavacCompiler {
         return result
     }
 
-    private fun parseDiagnostics(rawOutput: String): List<CompilerDiagnostic> {
+    internal fun parseDiagnostics(rawOutput: String): List<CompilerDiagnostic> {
         val result = mutableListOf<CompilerDiagnostic>()
-        val regex = Regex("^.+\\.java:(\\d+):\\s*(error|warning|错误|警告):\\s*(.+)$", RegexOption.IGNORE_CASE)
-        for (line in rawOutput.lineSequence()) {
-            val match = regex.find(line.trim())
+        val headerRegex = Regex("^.+\\.java:(\\d+):\\s*(error|warning|错误|警告):\\s*(.+)$", RegexOption.IGNORE_CASE)
+        val summaryRegex = Regex("^\\d+\\s+(errors?|warnings?|个错误|个警告)$", RegexOption.IGNORE_CASE)
+        val lines = rawOutput.lines()
+
+        var i = 0
+        while (i < lines.size) {
+            val rawLine = lines[i]
+            val match = headerRegex.find(rawLine.trim())
             if (match != null) {
                 val lineNo = match.groupValues[1].toIntOrNull()
                 val rawKind = match.groupValues[2].lowercase()
                 val severity = if (rawKind == "warning" || rawKind == "警告") "WARNING" else "ERROR"
-                result.add(CompilerDiagnostic(severity, lineNo, match.groupValues[3].trim()))
+                val message = match.groupValues[3].trim()
+
+                var caretCol: Int? = null
+                val details = mutableListOf<String>()
+                var j = i + 1
+                var sawSourceLine = false
+                while (j < lines.size) {
+                    val nextLine = lines[j]
+                    val nextTrim = nextLine.trim()
+                    if (headerRegex.matches(nextTrim) || summaryRegex.matches(nextTrim)) break
+                    if (nextTrim.startsWith("Note:") || nextTrim.startsWith("注:")) break
+
+                    if (!sawSourceLine && caretCol == null && j + 1 < lines.size) {
+                        val afterNext = lines[j + 1]
+                        val caretPos = extractCaretColumn(afterNext)
+                        if (caretPos != null) {
+                            sawSourceLine = true
+                            caretCol = caretPos
+                            j += 2
+                            continue
+                        }
+                    }
+                    if (nextTrim.isNotEmpty()) {
+                        details.add(nextTrim)
+                    }
+                    j++
+                }
+                result.add(CompilerDiagnostic(severity, lineNo, message, caretCol, details))
+                i = j
+            } else {
+                i++
             }
         }
         if (result.isEmpty() && rawOutput.isNotBlank()) {
             result.add(CompilerDiagnostic("INFO", null, rawOutput.trim()))
         }
         return result
+    }
+
+    private fun extractCaretColumn(line: String): Int? {
+        val idx = line.indexOf('^')
+        if (idx < 0) return null
+        // Caret line must consist only of whitespace and '^'
+        for (c in line) {
+            if (c != ' ' && c != '\t' && c != '^') return null
+        }
+        return idx + 1 // 1-based column
     }
 
     private fun quoteArgFileToken(token: String): String {

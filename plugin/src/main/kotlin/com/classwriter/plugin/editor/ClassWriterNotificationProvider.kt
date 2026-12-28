@@ -44,7 +44,7 @@ class ClassWriterNotificationProvider : EditorNotificationProvider {
                 panel.createActionLabel("源码 Diff") {
                     service.showWorkspaceSourceDiff(workspaceCtx)
                 }
-                panel.createActionLabel("修复反编译语法") {
+                panel.createActionLabel("智能修复泛型/语法") {
                     service.sanitizeWorkspaceInPlace(workspaceCtx)
                 }
                 if (sessionCount > 0) {

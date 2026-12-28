@@ -5,5 +5,5 @@ plugins {
 
 allprojects {
     group = "com.classwriter"
-    version = "0.1.0"
+    version = "0.1.1"
 }

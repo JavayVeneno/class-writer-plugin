@@ -36,7 +36,8 @@ class CompileErrorDialog(
     private val project: Project,
     private val service: ClassWriterProjectService,
     private val ctx: EditWorkspaceContext,
-    private val result: CompileResult
+    private val result: CompileResult,
+    private val buildImmediatelyOnRetry: Boolean = false
 ) : DialogWrapper(project) {
 
     private val diagModel = DefaultListModel<DiagRow>()
@@ -116,11 +117,23 @@ class CompileErrorDialog(
     }
 
     override fun createActions(): Array<Action> {
+        val autoFixAction = object : AbstractAction("智能修复泛型/语法并重试") {
+            override fun actionPerformed(e: ActionEvent) {
+                close(OK_EXIT_CODE)
+                service.sanitizeWorkspaceInPlace(
+                    ctx = ctx,
+                    compileAndStageAfter = true,
+                    buildImmediatelyAfter = buildImmediatelyOnRetry
+                )
+            }
+        }.apply {
+            putValue(DEFAULT_ACTION, true)
+        }
+
         val jumpAction = object : AbstractAction("跳转到选中错误行") {
             override fun actionPerformed(e: ActionEvent) = jumpToSelectedDiagnostic()
         }.apply {
             isEnabled = result.diagnostics.any { it.line != null }
-            putValue(DEFAULT_ACTION, isEnabled)
         }
 
         val methodPatchAction = object : AbstractAction("改用单方法补丁 (Javassist)") {
@@ -136,6 +149,6 @@ class CompileErrorDialog(
             override fun actionPerformed(e: ActionEvent) = close(CANCEL_EXIT_CODE)
         }
 
-        return arrayOf(jumpAction, methodPatchAction, closeAction)
+        return arrayOf(autoFixAction, jumpAction, methodPatchAction, closeAction)
     }
 }

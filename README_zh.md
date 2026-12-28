@@ -68,7 +68,7 @@ https://github.com/user-attachments/assets/a4d0c06d-c1c4-4981-8d29-4820debae08a
 ./gradlew :core:test :plugin:buildPlugin -PuseAliyunMirror=true --no-daemon
 ```
 
-产物目录：`plugin/build/distributions/class-writer-plugin-0.1.0.zip`，在 IDEA 中通过 `Settings → Plugins → ⚙️ → Install Plugin from Disk...` 安装。
+产物目录：`plugin/build/distributions/class-writer-plugin-<version>.zip`，在 IDEA 中通过 `Settings → Plugins → ⚙️ → Install Plugin from Disk...` 安装。
 
 ---
 

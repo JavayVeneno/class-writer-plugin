@@ -8,6 +8,7 @@ import com.classwriter.core.bytecode.ClassMetadataInspector
 import com.classwriter.core.compile.ClasspathExtractor
 import com.classwriter.core.compile.CompileRequest
 import com.classwriter.core.compile.CompileResult
+import com.classwriter.core.compile.CompilerGuidedSourceFixer
 import com.classwriter.core.compile.DecompiledSourceSanitizer
 import com.classwriter.core.compile.ExternalJavacCompiler
 import com.classwriter.core.model.ArchivePatchEntry
@@ -105,6 +106,7 @@ class ClassWriterProjectService(private val project: Project) : Disposable {
     private val rebuilder = NestedJarRebuilder()
     private val verifier = ArchiveVerifier()
     private val compiler = ExternalJavacCompiler()
+    private val sourceFixer = CompilerGuidedSourceFixer(compiler)
     private val methodPatcher = JavassistMethodPatcher()
 
     fun addChangeListener(listener: () -> Unit) {
@@ -350,7 +352,13 @@ class ClassWriterProjectService(private val project: Project) : Disposable {
                 if (!compileResult.success) {
                     ApplicationManager.getApplication().invokeLater {
                         if (!project.isDisposed) {
-                            CompileErrorDialog(project, this@ClassWriterProjectService, ctx, compileResult).show()
+                            CompileErrorDialog(
+                                project = project,
+                                service = this@ClassWriterProjectService,
+                                ctx = ctx,
+                                result = compileResult,
+                                buildImmediatelyOnRetry = buildImmediately
+                            ).show()
                         }
                     }
                     return
@@ -762,22 +770,125 @@ class ClassWriterProjectService(private val project: Project) : Disposable {
     }
 
     /**
-     * Repairs known Fernflower decompilation syntax defects (like `([[B)`) in-place inside an already-open workspace.
+     * Repairs both static Fernflower syntax defects (`([[B)`, synthetic bridges) and
+     * javac-diagnosed generic type-erasure errors in-place inside an open workspace (single Undo step).
      */
-    fun sanitizeWorkspaceInPlace(ctx: EditWorkspaceContext) {
-        val vFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(ctx.workspaceFile) ?: return
-        val document = FileDocumentManager.getInstance().getDocument(vFile) ?: return
-        val res = DecompiledSourceSanitizer.sanitize(document.text)
-        if (res.fixesApplied.isEmpty()) {
-            notify("当前源码未检测到需要修复的 Fernflower 数组强转语法缺陷。", NotificationType.INFORMATION)
+    fun sanitizeWorkspaceInPlace(
+        ctx: EditWorkspaceContext,
+        compileAndStageAfter: Boolean = false,
+        buildImmediatelyAfter: Boolean = false
+    ) {
+        ApplicationManager.getApplication().invokeAndWait {
+            FileDocumentManager.getInstance().saveAllDocuments()
+        }
+        val currentSource = try {
+            Files.readString(ctx.workspaceFile, StandardCharsets.UTF_8)
+        } catch (ex: Exception) {
+            notify("读取编辑区源码失败: ${ex.message}", NotificationType.ERROR)
             return
         }
-        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
-            document.setText(res.sanitizedSource)
-        }
-        FileDocumentManager.getInstance().saveDocument(document)
-        val preview = res.fixesApplied.distinct().take(3).joinToString(", ")
-        notify("已自动修复 ${res.fixesApplied.size} 处反编译语法缺陷（如 $preview）。", NotificationType.INFORMATION)
+
+        ProgressManager.getInstance().run(object : Task.Backgroundable(
+            project,
+            "智能修复反编译与泛型擦除错误: ${ctx.target.displayPath()}",
+            true
+        ) {
+            override fun run(indicator: ProgressIndicator) {
+                indicator.isIndeterminate = true
+                indicator.text = "正在执行静态语法清理与 javac 泛型擦除诊断修复..."
+
+                val settings = ClassWriterSettings.getInstance()
+                val jdkHome = resolveConfiguredJdkHome(settings)
+                val projectCp = collectProjectClasspath()
+                val extractor = ClasspathExtractor(settings.resolveWorkRootDir().resolve("classpath-cache"))
+                val fullClasspath = extractor.extractClasspath(ctx.target, projectCp)
+                val classFqn = ctx.metadata.fqn ?: inferFqnFromTarget(ctx.target)
+                val extraArgs = ExternalJavacCompiler.splitCommandArgs(settings.extraJavacArgs)
+
+                val fixResult = sourceFixer.fix(
+                    CompileRequest(
+                        sourceCode = currentSource,
+                        classFqn = classFqn,
+                        classpath = fullClasspath,
+                        jdkHome = jdkHome,
+                        targetJavaVersion = ctx.targetJavaVersion,
+                        useReleaseFlag = settings.useReleaseFlag,
+                        emitParameters = ctx.metadata.hasMethodParametersAttr,
+                        extraJavacArgs = extraArgs
+                    )
+                )
+
+                val changed = fixResult.fixedSource != currentSource
+                if (changed) {
+                    ApplicationManager.getApplication().invokeAndWait {
+                        if (project.isDisposed) return@invokeAndWait
+                        val vFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(ctx.workspaceFile)
+                        val document = vFile?.let { FileDocumentManager.getInstance().getDocument(it) }
+                        if (document != null) {
+                            com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(
+                                project,
+                                "Class Writer 智能修复反编译与泛型擦除语法",
+                                null,
+                                { document.setText(fixResult.fixedSource) }
+                            )
+                            FileDocumentManager.getInstance().saveDocument(document)
+                        } else {
+                            Files.writeString(ctx.workspaceFile, fixResult.fixedSource, StandardCharsets.UTF_8)
+                        }
+                    }
+                }
+
+                when {
+                    fixResult.compiledSuccessfully -> {
+                        val summary = if (fixResult.fixesApplied.isNotEmpty()) {
+                            "智能修复成功：共自动修复 ${fixResult.fixesApplied.size} 处反编译/泛型擦除错误（迭代 ${fixResult.iterationsRun} 轮），已通过 javac 校验（支持 Ctrl+Z 撤销）。"
+                        } else {
+                            "当前源码已可直接通过 javac 编译，无需修复。"
+                        }
+                        notify(summary, NotificationType.INFORMATION)
+                        if (compileAndStageAfter) {
+                            compileWorkspaceAndStage(ctx.workspaceFile, buildImmediately = buildImmediatelyAfter)
+                        }
+                    }
+                    fixResult.fixesApplied.isNotEmpty() -> {
+                        notify(
+                            "已自动修复 ${fixResult.fixesApplied.size} 处反编译/泛型擦除错误（支持 Ctrl+Z 撤销），仍有 ${fixResult.remainingErrorCount} 处编译错误需手动确认。",
+                            NotificationType.WARNING
+                        )
+                        ApplicationManager.getApplication().invokeLater {
+                            if (!project.isDisposed) {
+                                CompileErrorDialog(
+                                    project = project,
+                                    service = this@ClassWriterProjectService,
+                                    ctx = ctx,
+                                    result = fixResult.finalCompileResult,
+                                    buildImmediatelyOnRetry = buildImmediatelyAfter
+                                ).show()
+                            }
+                        }
+                    }
+                    else -> {
+                        notify(
+                            "未找到可安全自动修复的泛型擦除或反编译语法错误（剩余 ${fixResult.remainingErrorCount} 处错误）。建议查看报错行或改用「单方法热补丁 (Javassist)」。",
+                            NotificationType.WARNING
+                        )
+                        if (compileAndStageAfter) {
+                            ApplicationManager.getApplication().invokeLater {
+                                if (!project.isDisposed) {
+                                    CompileErrorDialog(
+                                        project = project,
+                                        service = this@ClassWriterProjectService,
+                                        ctx = ctx,
+                                        result = fixResult.finalCompileResult,
+                                        buildImmediatelyOnRetry = buildImmediatelyAfter
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
     }
 
     /**
